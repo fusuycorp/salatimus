@@ -1,0 +1,16 @@
+{
+  "name": "salatimus-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @salatimus/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.12",
+    "typescript": "^5.8.2"
+  },
+  "packageManager": "pnpm@11.23.0"
+}

@@ -1,0 +1,168 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useSalatimusState } from '../lib/useSalatimusState';
+import { Navbar } from '../components/Navbar';
+import { NavigationTabs } from '../components/BottomNav';
+import { PrayerDashboard } from '../components/PrayerDashboard';
+import { QiblaCompass } from '../components/QiblaCompass';
+import { QuranReader } from '../components/QuranReader';
+import { AdhkarView } from '../components/AdhkarView';
+import { KazaTracker } from '../components/KazaTracker';
+import { TasbihCounter } from '../components/TasbihCounter';
+import { HijriCalendarView } from '../components/HijriCalendarView';
+import { MosqueFinder } from '../components/MosqueFinder';
+import { LocationModal } from '../components/LocationModal';
+import { SettingsModal } from '../components/SettingsModal';
+import { AboutModal } from '../components/AboutModal';
+import { ShieldCheck } from 'lucide-react';
+
+export default function HomePage() {
+  const {
+    isMounted,
+    location,
+    setLocation,
+    authority,
+    setAuthority,
+    asrJuristic,
+    setAsrJuristic,
+    language,
+    setLanguage,
+    activeTab,
+    setActiveTab,
+    locateUserGps,
+    isLocating,
+  } = useSalatimusState();
+
+  const [showLocationModal, setShowLocationModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showAboutModal, setShowAboutModal] = useState(false);
+
+  if (!isMounted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-gold-500 border-t-transparent" />
+          <p className="text-sm font-semibold text-gold-400">Salatimus yükleniyor...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col justify-between bg-slate-950">
+      <div>
+        {/* Top Navbar */}
+        <Navbar
+          location={location}
+          language={language}
+          onOpenLocationModal={() => setShowLocationModal(true)}
+          onOpenSettingsModal={() => setShowSettingsModal(true)}
+          onOpenAboutModal={() => setShowAboutModal(true)}
+          onLocateGps={locateUserGps}
+          isLocating={isLocating}
+          onSelectLanguage={setLanguage}
+        />
+
+        {/* Tab Navigation */}
+        <NavigationTabs
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          language={language}
+        />
+
+        {/* Main Content Area */}
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          {activeTab === 'times' && (
+            <PrayerDashboard
+              location={location}
+              authority={authority}
+              asrJuristic={asrJuristic}
+              language={language}
+              onOpenLocationModal={() => setShowLocationModal(true)}
+            />
+          )}
+
+          {activeTab === 'qibla' && (
+            <QiblaCompass location={location} language={language} />
+          )}
+
+          {activeTab === 'quran' && <QuranReader language={language} />}
+
+          {activeTab === 'adhkar' && <AdhkarView language={language} />}
+
+          {activeTab === 'kaza' && <KazaTracker language={language} />}
+
+          {activeTab === 'tasbih' && <TasbihCounter language={language} />}
+
+          {activeTab === 'calendar' && <HijriCalendarView language={language} />}
+
+          {activeTab === 'mosques' && (
+            <MosqueFinder location={location} language={language} />
+          )}
+        </main>
+      </div>
+
+      {/* Footer (Desktop & Tablet) */}
+      <footer className="border-t border-slate-900 bg-slate-950/80 py-8 text-center text-xs text-slate-500">
+        <div className="mx-auto max-w-6xl px-4 space-y-3">
+          <div className="flex items-center justify-center gap-4 text-xs font-semibold">
+            <button
+              onClick={() => setShowAboutModal(true)}
+              className="text-gold-400 hover:text-gold-300 transition underline underline-offset-4"
+            >
+              Hakkında & Gizlilik Beyanı
+            </button>
+            <span>•</span>
+            <button
+              onClick={() => setShowSettingsModal(true)}
+              className="text-slate-400 hover:text-white transition"
+            >
+              Ayarlar
+            </button>
+          </div>
+
+          <p className="flex items-center justify-center gap-1.5 text-slate-400">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            <span>%100 Ücretsiz • Reklamsız • Sıfır Veri Toplama • Açık Kaynaklı Vakıf</span>
+          </p>
+
+          <p className="text-[11px] text-slate-600">
+            © {new Date().getFullYear()} Salatimus. Tüm hakları ümmet-i Muhammed&apos;e vakfedilmiştir (Fī Sabīlillāh).
+          </p>
+        </div>
+      </footer>
+
+      {/* Global Modals */}
+      {showLocationModal && (
+        <LocationModal
+          currentLocation={location}
+          language={language}
+          onSelectLocation={setLocation}
+          onLocateGps={locateUserGps}
+          isLocating={isLocating}
+          onClose={() => setShowLocationModal(false)}
+        />
+      )}
+
+      {showSettingsModal && (
+        <SettingsModal
+          authority={authority}
+          setAuthority={setAuthority}
+          asrJuristic={asrJuristic}
+          setAsrJuristic={setAsrJuristic}
+          language={language}
+          setLanguage={setLanguage}
+          onClose={() => setShowSettingsModal(false)}
+        />
+      )}
+
+      {showAboutModal && (
+        <AboutModal
+          language={language}
+          onClose={() => setShowAboutModal(false)}
+        />
+      )}
+    </div>
+  );
+}
