@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   SupportedLanguage,
   DHIKR_PRESETS,
@@ -16,6 +16,16 @@ interface TasbihCounterProps {
 // Global module-level AudioContext singleton to strictly prevent hardware context exhaustion across mounts
 let globalAudioCtx: AudioContext | null = null;
 
+const TASBIH_STORAGE_KEY = 'salatimus_tasbih_v1';
+
+interface SavedTasbihState {
+  count: number;
+  laps: number;
+  selectedDhikrId: string;
+  soundEnabled: boolean;
+  vibrateEnabled: boolean;
+}
+
 export function TasbihCounter({ language }: TasbihCounterProps) {
   const t = getTranslation(language);
   const [selectedDhikr, setSelectedDhikr] = useState<DhikrItem>(DHIKR_PRESETS[0]);
@@ -24,18 +34,57 @@ export function TasbihCounter({ language }: TasbihCounterProps) {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [vibrateEnabled, setVibrateEnabled] = useState<boolean>(true);
   const [ripple, setRipple] = useState<boolean>(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Load persisted state on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TASBIH_STORAGE_KEY);
+      if (saved) {
+        const parsed: Partial<SavedTasbihState> = JSON.parse(saved);
+        if (typeof parsed.count === 'number') setCount(parsed.count);
+        if (typeof parsed.laps === 'number') setLaps(parsed.laps);
+        if (typeof parsed.soundEnabled === 'boolean') setSoundEnabled(parsed.soundEnabled);
+        if (typeof parsed.vibrateEnabled === 'boolean') setVibrateEnabled(parsed.vibrateEnabled);
+        if (typeof parsed.selectedDhikrId === 'string') {
+          const preset = DHIKR_PRESETS.find((d) => d.id === parsed.selectedDhikrId);
+          if (preset) setSelectedDhikr(preset);
+        }
+      }
+    } catch {
+      // LocalStorage access error fallback
+    }
+    setIsLoaded(true);
+  }, []);
+
+  // Persist state on change (skip the initial pre-load render to avoid clobbering saved state with defaults)
+  useEffect(() => {
+    if (!isLoaded) return;
+    try {
+      const toSave: SavedTasbihState = {
+        count,
+        laps,
+        selectedDhikrId: selectedDhikr.id,
+        soundEnabled,
+        vibrateEnabled,
+      };
+      localStorage.setItem(TASBIH_STORAGE_KEY, JSON.stringify(toSave));
+    } catch {
+      // Quota error fallback
+    }
+  }, [isLoaded, count, laps, selectedDhikr.id, soundEnabled, vibrateEnabled]);
 
   const playClickSound = () => {
     if (!soundEnabled || typeof window === 'undefined') return;
     try {
       if (!globalAudioCtx) {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return;
         globalAudioCtx = new AudioCtx();
       }
       const ctx = globalAudioCtx;
       if (ctx.state === 'suspended') {
-        ctx.resume();
+        ctx.resume().catch(() => {});
       }
 
       const osc = ctx.createOscillator();
@@ -98,6 +147,11 @@ export function TasbihCounter({ language }: TasbihCounterProps) {
 
   const progress = Math.min(100, Math.round((count / selectedDhikr.target) * 100));
 
+  // DhikrItem has no Arabic/Malay title/meaning fields yet — 'ar' and 'ms' intentionally
+  // fall back to English rather than Turkish/Indonesian.
+  const getDhikrText = (tr: string, id: string, en: string): string =>
+    language === 'tr' ? tr : language === 'id' ? id : en;
+
   return (
     <div className="mx-auto max-w-lg space-y-6 pb-12">
       {/* Top Header - Solid Flat Style */}
@@ -136,13 +190,13 @@ export function TasbihCounter({ language }: TasbihCounterProps) {
             {selectedDhikr.arabic}
           </p>
           <h3 className="text-base font-bold text-white mt-2">
-            {language === 'tr' ? selectedDhikr.titleTr : language === 'id' ? selectedDhikr.titleId : selectedDhikr.titleEn}
+            {getDhikrText(selectedDhikr.titleTr, selectedDhikr.titleId, selectedDhikr.titleEn)}
           </h3>
           <p className="text-xs text-rose-400 italic mt-0.5">
             {selectedDhikr.transliteration}
           </p>
           <p className="text-xs text-slate-400 mt-2">
-            {language === 'tr' ? selectedDhikr.meaningTr : language === 'id' ? selectedDhikr.meaningId : selectedDhikr.meaningEn}
+            {getDhikrText(selectedDhikr.meaningTr, selectedDhikr.meaningId, selectedDhikr.meaningEn)}
           </p>
         </div>
       </div>

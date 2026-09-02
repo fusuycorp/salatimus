@@ -51,6 +51,36 @@ function getCalculationMethod(authority: CalculationAuthority = 'diyanet') {
   }
 }
 
+/**
+ * Re-anchors `date` onto the calendar day it falls on within `timezone`, expressed as a
+ * device-local noon instant. `adhan.PrayerTimes` determines "which day" to calculate for by
+ * reading Date.getFullYear/getMonth/getDate — i.e. the JS runtime's local system timezone —
+ * so without this, a user whose device timezone differs from the viewed location's timezone
+ * could get an entire day's worth of wrong prayer times near midnight. Anchoring at noon
+ * (rather than preserving the original time-of-day) keeps the same day even after this
+ * device-local round-trip, matching the pattern `getMonthlyPrayerTimes` already uses.
+ */
+function anchorToLocationCalendarDay(date: Date, timezone?: string): Date {
+  if (!timezone) return date;
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const year = Number(parts.find((p) => p.type === 'year')?.value);
+    const month = Number(parts.find((p) => p.type === 'month')?.value);
+    const day = Number(parts.find((p) => p.type === 'day')?.value);
+    if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+      return new Date(year, month - 1, day, 12, 0, 0);
+    }
+  } catch {
+    // Invalid timezone string — fall back to the raw date
+  }
+  return date;
+}
+
 function formatTime(date: Date, timezone?: string): string {
   if (isNaN(date.getTime())) return '--:--';
   
@@ -77,21 +107,18 @@ function formatTime(date: Date, timezone?: string): string {
 }
 
 export function calculatePrayerTimes(options: CalculationOptions): PrayerTimesResult {
-  const targetDate = options.date || new Date();
+  const targetDate = anchorToLocationCalendarDay(options.date || new Date(), options.timezone);
   const authority = options.authority || 'diyanet';
   const asrJuristic = options.asrJuristic || 'standard';
   const locationName = options.locationName || 'Current Location';
 
-  const params = getCalculationMethod(authority);
-  if (asrJuristic === 'hanafi') {
-    params.madhab = adhan.Madhab.Hanafi;
-  } else {
-    params.madhab = adhan.Madhab.Shafi;
-  }
-  params.madhab = asrJuristic === 'hanafi' ? adhan.Madhab.Hanafi : adhan.Madhab.Shafi;
-  params.highLatitudeRule = adhan.HighLatitudeRule.TwilightAngle; // Polar / Scandinavian high-latitude fallback
-
   const coordinates = new adhan.Coordinates(options.coordinates.latitude, options.coordinates.longitude);
+
+  const params = getCalculationMethod(authority);
+  params.madhab = asrJuristic === 'hanafi' ? adhan.Madhab.Hanafi : adhan.Madhab.Shafi;
+  params.highLatitudeRule = adhan.HighLatitudeRule.recommended(coordinates);
+  params.polarCircleResolution = adhan.PolarCircleResolution.AqrabYaum; // nearest day with valid sun times, for polar-circle coordinates
+
   const prayerTimes = new adhan.PrayerTimes(coordinates, targetDate, params);
 
   const year = targetDate.getFullYear();

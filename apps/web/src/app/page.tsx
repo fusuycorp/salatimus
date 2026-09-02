@@ -15,7 +15,7 @@ import { MosqueFinder } from '../components/MosqueFinder';
 import { LocationModal } from '../components/LocationModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { AboutModal } from '../components/AboutModal';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, X } from 'lucide-react';
 
 export default function HomePage() {
   const {
@@ -32,6 +32,8 @@ export default function HomePage() {
     setActiveTab,
     locateUserGps,
     isLocating,
+    gpsError,
+    clearGpsError,
   } = useSalatimusState();
 
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -152,7 +154,6 @@ export default function HomePage() {
           asrJuristic={asrJuristic}
           setAsrJuristic={setAsrJuristic}
           language={language}
-          setLanguage={setLanguage}
           onClose={() => setShowSettingsModal(false)}
         />
       )}
@@ -162,6 +163,22 @@ export default function HomePage() {
           language={language}
           onClose={() => setShowAboutModal(false)}
         />
+      )}
+
+      {/* GPS error toast — geolocation resolves after the LocationModal has already
+          closed, so its failure needs a page-level surface, not just an inline message. */}
+      {gpsError && (
+        <div className="fixed bottom-4 left-1/2 z-[60] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-2.5 rounded-2xl border border-rose-800 bg-slate-900 px-4 py-3 text-xs text-rose-200 shadow-xl">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+          <span className="flex-1">{gpsError}</span>
+          <button
+            onClick={clearGpsError}
+            className="shrink-0 text-rose-400 hover:text-white"
+            aria-label="Dismiss"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
     </div>
   );

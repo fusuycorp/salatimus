@@ -104,6 +104,28 @@ test('Hijri Calendar and Islamic Events', () => {
   assert.ok(ISLAMIC_EVENTS.length >= 8);
 });
 
+test('Hijri Calendar pins exact real-world month boundaries (regression guard for drift)', () => {
+  // 1 Ramadan 1446 AH began March 1, 2025 — the day before is 29 Shaban.
+  const shabanEve = getHijriDate(new Date('2025-02-28T12:00:00'));
+  assert.equal(shabanEve.day, 29);
+  assert.equal(shabanEve.month, 8);
+  assert.equal(shabanEve.year, 1446);
+  const ramadanStart = getHijriDate(new Date('2025-03-01T12:00:00'));
+  assert.equal(ramadanStart.day, 1);
+  assert.equal(ramadanStart.month, 9);
+  assert.equal(ramadanStart.year, 1446);
+
+  // 1 Shawwal 1445 AH (Eid al-Fitr) fell on April 10, 2024 — the day before is 30 Ramadan.
+  const eidEve = getHijriDate(new Date('2024-04-09T12:00:00'));
+  assert.equal(eidEve.day, 30);
+  assert.equal(eidEve.month, 9);
+  assert.equal(eidEve.year, 1445);
+  const eid = getHijriDate(new Date('2024-04-10T12:00:00'));
+  assert.equal(eid.day, 1);
+  assert.equal(eid.month, 10);
+  assert.equal(eid.year, 1445);
+});
+
 test('Quran data integrity', () => {
   assert.equal(SURAHS.length, 114);
   const fatihah = getSurahByNumber(1);

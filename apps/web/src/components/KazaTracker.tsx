@@ -10,13 +10,10 @@ import {
 } from '@salatimus/core';
 import {
   Calculator,
-  Plus,
-  Minus,
   RotateCcw,
   Sparkles,
   TrendingDown,
   Calendar,
-  CheckCircle2,
 } from 'lucide-react';
 
 interface KazaTrackerProps {
@@ -35,7 +32,17 @@ export function KazaTracker({ language }: KazaTrackerProps) {
     try {
       const saved = localStorage.getItem('salatimus_kaza_debt');
       if (saved) {
-        setDebt(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        const merged: KazaDebt = { ...DEFAULT_KAZA_DEBT };
+        for (const key of Object.keys(DEFAULT_KAZA_DEBT) as (keyof KazaDebt)[]) {
+          const value = parsed?.[key];
+          if (key === 'lastUpdated') {
+            if (typeof value === 'string') merged.lastUpdated = value;
+          } else if (typeof value === 'number' && Number.isFinite(value)) {
+            merged[key as Exclude<keyof KazaDebt, 'lastUpdated'>] = value;
+          }
+        }
+        setDebt(merged);
       }
     } catch {
       // LocalStorage access error fallback

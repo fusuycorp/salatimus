@@ -130,7 +130,7 @@ export const SAMPLE_VERSES: Ayah[] = [
   },
 
   // ==========================================
-  // SURAH 67: AL-MULK (The Sovereignty) - Complete Core Selection
+  // SURAH 67: AL-MULK (The Sovereignty) - Opening excerpt only (ayahs 1-2 of 30)
   // ==========================================
   {
     number: 5242,

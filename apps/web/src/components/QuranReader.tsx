@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   SupportedLanguage,
   SURAHS,
@@ -21,14 +21,124 @@ import {
   Sparkles,
   Copy,
   Check,
-  Type,
-  Layers,
   Loader2,
 } from 'lucide-react';
 
 interface QuranReaderProps {
   language: SupportedLanguage;
 }
+
+const FONT_SIZE_CLASSES = {
+  normal: 'text-2xl sm:text-3xl leading-loose',
+  large: 'text-3xl sm:text-4xl leading-[2.5rem]',
+  xlarge: 'text-4xl sm:text-5xl leading-[3.5rem]',
+} as const;
+
+// Shape of a verse entry in the generated JSON files under public/data/quran/surahs/*.json
+// (see packages/core/scripts/generate-quran.ts).
+interface RawQuranVerse {
+  number: number;
+  surahNumber: number;
+  numberInSurah: number;
+  juz: number;
+  page: number;
+  textArabic: string;
+  textTransliteration?: string;
+  translations?: { tr?: string; id?: string; ms?: string; en?: string };
+}
+
+interface VerseCardProps {
+  ayah: Ayah;
+  isAyahPlaying: boolean;
+  isCopied: boolean;
+  arabicFontSize: keyof typeof FONT_SIZE_CLASSES;
+  translation: string;
+  playLabel: string;
+  pauseLabel: string;
+  onCopy: (ayah: Ayah) => void;
+  onPlay: (ayah: Ayah) => void;
+}
+
+// Memoized so unrelated list-level state changes (e.g. another ayah's playing/copied
+// flag flipping) don't force every card in a long surah to re-render.
+const VerseCard = React.memo(function VerseCard({
+  ayah,
+  isAyahPlaying,
+  isCopied,
+  arabicFontSize,
+  translation,
+  playLabel,
+  pauseLabel,
+  onCopy,
+  onPlay,
+}: VerseCardProps) {
+  return (
+    <div
+      className={`rounded-2xl border p-5 transition-all space-y-4 ${
+        isAyahPlaying
+          ? 'border-gold-400 bg-slate-950 ring-1 ring-gold-400'
+          : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
+      }`}
+    >
+      {/* Top Bar with Ayah Number & Play/Copy button */}
+      <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 border border-slate-700 text-xs font-mono font-bold text-rose-300">
+          {ayah.numberInSurah}
+        </span>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onCopy(ayah)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-400 hover:text-white transition"
+            title="Ayet ve Meali Kopyala"
+          >
+            {isCopied ? <Check className="h-3.5 w-3.5 text-gold-400" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+
+          <button
+            onClick={() => onPlay(ayah)}
+            className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              isAyahPlaying
+                ? 'bg-gold-500 text-slate-950 font-bold'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+            }`}
+          >
+            {isAyahPlaying ? (
+              <>
+                <Pause className="h-3.5 w-3.5" />
+                <span>{pauseLabel}</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5" />
+                <span>{playLabel}</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Arabic Text (Adjustable Size) */}
+      <div className="text-right py-2">
+        <p className={`font-serif text-white tracking-wide ${FONT_SIZE_CLASSES[arabicFontSize]}`}>
+          {ayah.textArabic}
+        </p>
+      </div>
+
+      {/* Transliteration */}
+      {ayah.textTransliteration && (
+        <p className="text-xs text-gold-300/80 italic font-sans">
+          {ayah.textTransliteration}
+        </p>
+      )}
+
+      {/* Translation */}
+      <p className="text-sm text-slate-300 font-sans border-t border-slate-800 pt-2 leading-relaxed">
+        {translation}
+      </p>
+    </div>
+  );
+});
 
 export function QuranReader({ language }: QuranReaderProps) {
   const t = getTranslation(language);
@@ -65,9 +175,9 @@ export function QuranReader({ language }: QuranReaderProps) {
         if (!res.ok) throw new Error('File not found');
         return res.json();
       })
-      .then((data) => {
+      .then((data: { verses: RawQuranVerse[] }) => {
         if (isCancelled) return;
-        const formatted: Ayah[] = data.verses.map((v: any) => ({
+        const formatted: Ayah[] = data.verses.map((v) => ({
           number: v.number,
           surahNumber: v.surahNumber,
           numberInSurah: v.numberInSurah,
@@ -76,7 +186,8 @@ export function QuranReader({ language }: QuranReaderProps) {
           textArabic: v.textArabic,
           textTransliteration: v.textTransliteration,
           translationTr: v.translations?.tr || '',
-          translationId: v.translations?.id || v.translations?.ms || '',
+          translationId: v.translations?.id || '',
+          translationMs: v.translations?.ms || '',
           translationEn: v.translations?.en || '',
         }));
 
@@ -95,31 +206,17 @@ export function QuranReader({ language }: QuranReaderProps) {
     return () => {
       isCancelled = true;
     };
+    // `loadedVerses` is intentionally excluded: it's read only to skip a redundant fetch for
+    // the already-cached surah this effect is about, not to react to other surahs loading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSurah]);
 
-  const currentVerses = selectedSurah
-    ? loadedVerses[selectedSurah.number] || getVersesForSurah(selectedSurah.number)
-    : [];
+  const currentVerses = React.useMemo(
+    () => (selectedSurah ? loadedVerses[selectedSurah.number] || getVersesForSurah(selectedSurah.number) : []),
+    [selectedSurah, loadedVerses]
+  );
 
-  // Continuous playback engine: auto-advance to next Ayah on track end
-  const handleAudioEnded = () => {
-    if (!currentPlayingAyah || currentVerses.length === 0) {
-      setIsPlaying(false);
-      setCurrentPlayingAyah(null);
-      return;
-    }
-
-    const currentIndex = currentVerses.findIndex((v) => v.numberInSurah === currentPlayingAyah);
-    if (currentIndex >= 0 && currentIndex < currentVerses.length - 1) {
-      const nextAyah = currentVerses[currentIndex + 1];
-      handlePlayAyah(nextAyah);
-    } else {
-      setIsPlaying(false);
-      setCurrentPlayingAyah(null);
-    }
-  };
-
-  const handlePlayAyah = (ayah: Ayah) => {
+  const handlePlayAyah = useCallback((ayah: Ayah) => {
     const audioUrl = getAyahAudioUrl(ayah.surahNumber, ayah.numberInSurah, selectedReciter);
 
     if (audioRef.current) {
@@ -137,31 +234,60 @@ export function QuranReader({ language }: QuranReaderProps) {
         });
       }
     }
-  };
+  }, [selectedReciter, currentPlayingAyah, isPlaying]);
 
-  const handleCopyAyah = (ayah: Ayah) => {
-    const translation = language === 'tr' ? ayah.translationTr : language === 'id' ? ayah.translationId : ayah.translationEn;
+  // Continuous playback engine: auto-advance to next Ayah on track end
+  const handleAudioEnded = useCallback(() => {
+    if (!currentPlayingAyah || currentVerses.length === 0) {
+      setIsPlaying(false);
+      setCurrentPlayingAyah(null);
+      return;
+    }
+
+    const currentIndex = currentVerses.findIndex((v) => v.numberInSurah === currentPlayingAyah);
+    if (currentIndex >= 0 && currentIndex < currentVerses.length - 1) {
+      handlePlayAyah(currentVerses[currentIndex + 1]);
+    } else {
+      setIsPlaying(false);
+      setCurrentPlayingAyah(null);
+    }
+  }, [currentPlayingAyah, currentVerses, handlePlayAyah]);
+
+  const getDisplayTranslation = useCallback((ayah: Ayah): string => {
+    switch (language) {
+      case 'tr':
+        return ayah.translationTr;
+      case 'ms':
+        // Malay falls back to Indonesian (closely related, mutually intelligible) when
+        // a dedicated Malay translation isn't available for this verse's data source.
+        return ayah.translationMs || ayah.translationId;
+      case 'id':
+        return ayah.translationId;
+      case 'ar':
+      case 'en':
+      default:
+        return ayah.translationEn;
+    }
+  }, [language]);
+
+  const handleCopyAyah = useCallback((ayah: Ayah) => {
+    const translation = getDisplayTranslation(ayah);
     const textToCopy = `${ayah.textArabic}\n\n"${translation}"\n(Kuran-ı Kerim: ${selectedSurah?.nameTransliterated} ${ayah.surahNumber}:${ayah.numberInSurah})`;
     navigator.clipboard.writeText(textToCopy);
     setCopiedAyahId(ayah.number);
     setTimeout(() => setCopiedAyahId(null), 2000);
-  };
+  }, [selectedSurah, getDisplayTranslation]);
 
   // Explicit unmount cleanup for audio element
   useEffect(() => {
+    const audioEl = audioRef.current;
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = '';
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.src = '';
       }
     };
   }, []);
-
-  const fontSizeClasses = {
-    normal: 'text-2xl sm:text-3xl leading-loose',
-    large: 'text-3xl sm:text-4xl leading-[2.5rem]',
-    xlarge: 'text-4xl sm:text-5xl leading-[3.5rem]',
-  };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
@@ -289,6 +415,7 @@ export function QuranReader({ language }: QuranReaderProps) {
               <button
                 key={surah.number}
                 onClick={() => {
+                  audioRef.current?.pause();
                   setSelectedSurah(surah);
                   setIsPlaying(false);
                   setCurrentPlayingAyah(null);
@@ -364,92 +491,31 @@ export function QuranReader({ language }: QuranReaderProps) {
               {/* Verses List */}
               <div className="space-y-6">
                 {currentVerses.length > 0 ? (
-                  currentVerses.map((ayah) => {
-                    const isAyahPlaying = currentPlayingAyah === ayah.numberInSurah && isPlaying;
-                    const isCopied = copiedAyahId === ayah.number;
-                    return (
-                      <div
-                        key={ayah.number}
-                        className={`rounded-2xl border p-5 transition-all space-y-4 ${
-                          isAyahPlaying
-                            ? 'border-gold-400 bg-slate-950 ring-1 ring-gold-400'
-                            : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'
-                        }`}
-                      >
-                        {/* Top Bar with Ayah Number & Play/Copy button */}
-                        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 border border-slate-700 text-xs font-mono font-bold text-rose-300">
-                            {ayah.numberInSurah}
-                          </span>
-
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleCopyAyah(ayah)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-400 hover:text-white transition"
-                              title="Ayet ve Meali Kopyala"
-                            >
-                              {isCopied ? <Check className="h-3.5 w-3.5 text-gold-400" /> : <Copy className="h-3.5 w-3.5" />}
-                            </button>
-
-                            <button
-                              onClick={() => handlePlayAyah(ayah)}
-                              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                                isAyahPlaying
-                                  ? 'bg-gold-500 text-slate-950 font-bold'
-                                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
-                              }`}
-                            >
-                              {isAyahPlaying ? (
-                                <>
-                                  <Pause className="h-3.5 w-3.5" />
-                                  <span>{t.quran.pause}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="h-3.5 w-3.5" />
-                                  <span>{t.quran.play}</span>
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Arabic Text (Adjustable Size) */}
-                        <div className="text-right py-2">
-                          <p className={`font-serif text-white tracking-wide ${fontSizeClasses[arabicFontSize]}`}>
-                            {ayah.textArabic}
-                          </p>
-                        </div>
-
-                        {/* Transliteration */}
-                        {ayah.textTransliteration && (
-                          <p className="text-xs text-gold-300/80 italic font-sans">
-                            {ayah.textTransliteration}
-                          </p>
-                        )}
-
-                        {/* Translation */}
-                        <p className="text-sm text-slate-300 font-sans border-t border-slate-800 pt-2 leading-relaxed">
-                          {language === 'tr'
-                            ? ayah.translationTr
-                            : language === 'id' || language === 'ms'
-                            ? ayah.translationId
-                            : ayah.translationEn}
-                        </p>
-                      </div>
-                    );
-                  })
-                ) : (
+                  currentVerses.map((ayah) => (
+                    <VerseCard
+                      key={ayah.number}
+                      ayah={ayah}
+                      isAyahPlaying={currentPlayingAyah === ayah.numberInSurah && isPlaying}
+                      isCopied={copiedAyahId === ayah.number}
+                      arabicFontSize={arabicFontSize}
+                      translation={getDisplayTranslation(ayah)}
+                      playLabel={t.quran.play}
+                      pauseLabel={t.quran.pause}
+                      onCopy={handleCopyAyah}
+                      onPlay={handlePlayAyah}
+                    />
+                  ))
+                ) : !isLoadingVerses ? (
                   <div className="text-center py-12 rounded-2xl border border-dashed border-slate-800 p-8 space-y-2">
                     <Sparkles className="mx-auto h-8 w-8 text-gold-400/60" />
                     <p className="text-sm text-slate-300 font-medium">
                       {selectedSurah.nameTransliterated} ({selectedSurah.totalAyahs} {t.quran.ayahs})
                     </p>
                     <p className="text-xs text-slate-500">
-                      Çevrimdışı Mushaf kütüphanesinden yükleniyor...
+                      Bu sure için çevrimdışı veri bulunamadı. Lütfen internete bağlanıp tekrar deneyin.
                     </p>
                   </div>
-                )}
+                ) : null}
               </div>
             </div>
           )}

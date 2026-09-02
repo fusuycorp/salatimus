@@ -1,4 +1,23 @@
 import { PrayerCountdown, PrayerName, PrayerTimesResult } from '../types';
+import { calculatePrayerTimes } from './astronomical';
+
+/** Builds a noon-anchored Date for `prayerTimes.date` (YYYY-MM-DD) shifted by `offsetDays`. */
+function shiftedDate(dateStr: string, offsetDays: number): Date {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  return new Date(year, month - 1, day + offsetDays, 12, 0, 0);
+}
+
+/** Recomputes prayer times for the day before/after `prayerTimes`, using the same location/method. */
+function adjacentDayPrayerTimes(prayerTimes: PrayerTimesResult, offsetDays: number): PrayerTimesResult {
+  const { coordinates, authority, asrJuristic, timezone } = prayerTimes.meta;
+  return calculatePrayerTimes({
+    date: shiftedDate(prayerTimes.date, offsetDays),
+    coordinates,
+    authority,
+    asrJuristic,
+    timezone,
+  });
+}
 
 export function calculatePrayerCountdown(prayerTimes: PrayerTimesResult, now: Date = new Date()): PrayerCountdown {
   const currentTimestamp = now.getTime();
@@ -47,13 +66,19 @@ export function calculatePrayerCountdown(prayerTimes: PrayerTimesResult, now: Da
   let currentWindowEnd = sunrise;
 
   if (currentTimestamp >= isha) {
-    // Tomorrow's fajr approx (+24 hours)
-    nextPrayerTimestamp = fajr + 24 * 60 * 60 * 1000;
+    // Tomorrow's real Fajr (exact astronomical recalculation — no naive +24h drift,
+    // and both the label and the countdown target now agree).
+    const nextDay = adjacentDayPrayerTimes(prayerTimes, 1);
+    nextPrayer = 'fajr';
+    nextPrayerTime = nextDay.times.fajr;
+    nextPrayerTimestamp = nextDay.timestamps.fajr;
     currentWindowStart = isha;
     currentWindowEnd = nextPrayerTimestamp;
   } else if (currentPrayer === 'none') {
-    // Before Fajr today
-    currentWindowStart = fajr - 8 * 60 * 60 * 1000; // Previous night isha approx
+    // Before Fajr today — anchor the progress window to yesterday's real Isha,
+    // not a fixed 8h approximation (night length varies by latitude/season).
+    const previousDay = adjacentDayPrayerTimes(prayerTimes, -1);
+    currentWindowStart = previousDay.timestamps.isha;
     currentWindowEnd = fajr;
   } else {
     const currIdx = sequence.findIndex((s) => s.name === currentPrayer);

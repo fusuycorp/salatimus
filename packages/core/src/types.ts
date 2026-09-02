@@ -4,8 +4,6 @@ export type CalculationAuthority = 'diyanet' | 'jakim' | 'kemenag' | 'astronomic
 
 export type AsrJuristic = 'standard' | 'hanafi';
 
-export type HighLatitudeRule = 'middleOfTheNight' | 'seventhOfTheNight' | 'twilightAngle';
-
 export interface Coordinates {
   latitude: number;
   longitude: number;
@@ -131,6 +129,8 @@ export interface Ayah {
   translationTr: string;
   translationId: string;
   translationEn: string;
+  /** Malay (Bahasa Melayu) translation. Optional: the offline sample-verse fallback doesn't carry one. */
+  translationMs?: string;
   audioUrl?: string;
 }
 

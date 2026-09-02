@@ -11,7 +11,6 @@ import {
   getMonthlyPrayerTimes,
   getTranslation,
   PrayerName,
-  PrayerTimesResult,
 } from '@salatimus/core';
 import {
   Sunrise,
@@ -54,8 +53,10 @@ export function PrayerDashboard({
     return () => clearInterval(timer);
   }, []);
 
-  // Memoize daily astronomical calculations so they don't re-run every 1000ms tick
-  const todayKey = now.toISOString().split('T')[0];
+  // Memoize daily astronomical calculations so they don't re-run every 1000ms tick.
+  // Keyed on the location's own local calendar day, not UTC — otherwise this stays on
+  // yesterday's data for hours after local midnight in every timezone ahead of UTC.
+  const todayKey = now.toLocaleDateString('en-CA', { timeZone: location.timezone });
   const prayerTimes = React.useMemo(() => {
     return getPrayerTimes({
       location,
@@ -63,6 +64,10 @@ export function PrayerDashboard({
       authority,
       asrJuristic,
     });
+    // `now` is deliberately excluded: only the calendar day (`todayKey`) should trigger a
+    // recalculation, not every 1000ms tick — `calculatePrayerTimes` only reads the day off
+    // whatever `date` it's given, not the time-of-day, so this is safe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location, authority, asrJuristic, todayKey]);
 
   const countdown = calculatePrayerCountdown(prayerTimes, now);
@@ -254,7 +259,7 @@ export function PrayerDashboard({
             <p className="text-sm font-bold text-slate-200 font-mono mt-0.5">{prayerTimes.spiritualTimes.ghurubKarahah}</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 text-center">
-            <span className="text-[11px] text-rose-300">Teheccüd (Gecenin 1/3'ü)</span>
+            <span className="text-[11px] text-rose-300">Teheccüd (Gecenin 1/3&apos;ü)</span>
             <p className="text-sm font-bold text-gold-400 font-mono mt-0.5">{prayerTimes.spiritualTimes.tahajjudPeak}</p>
           </div>
         </div>

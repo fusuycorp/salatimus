@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-gold.svg)](https://opensource.org/licenses/MIT)
 [![Privacy: Zero-Knowledge](https://img.shields.io/badge/Privacy-100%25%20On--Device-emerald.svg)](PRIVACY.md)
 [![TypeScript: Strict](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/)
-[![Turborepo](https://img.shields.io/badge/Turborepo-Monorepo-rose.svg)](https://turbo.build/)
+[![pnpm Workspaces](https://img.shields.io/badge/pnpm-Workspaces-rose.svg)](https://pnpm.io/workspaces)
 
 ---
 
@@ -59,7 +59,7 @@ Salatimus is built as a non-commercial, open-source spiritual gift (*Waqf*) to t
 
 ## 🏗️ Architecture & Monorepo Structure
 
-Salatimus follows the **"Architecture at the Boundary, Ponytail in the Core"** philosophy with a Turborepo/pnpm workspace:
+Salatimus follows the **"Architecture at the Boundary, Ponytail in the Core"** philosophy with a pnpm workspace:
 
 ```
 salatimus/

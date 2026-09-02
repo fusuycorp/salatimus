@@ -47,8 +47,6 @@ export function estimateKazaCompletion(debt: KazaDebt): {
   totalPrayersRemaining: number;
   daysToComplete: number;
   estimatedCompletionDate: string;
-  completionPercentage: number;
-  initialTotal?: number;
 } {
   const totalPrayersRemaining = debt.fajr + debt.dhuhr + debt.asr + debt.maghrib + debt.isha + debt.witr;
   
@@ -70,6 +68,5 @@ export function estimateKazaCompletion(debt: KazaDebt): {
     totalPrayersRemaining,
     daysToComplete,
     estimatedCompletionDate: formattedDate,
-    completionPercentage: 0,
   };
 }

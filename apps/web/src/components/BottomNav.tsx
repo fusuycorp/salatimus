@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { SupportedLanguage, getTranslation } from '@salatimus/core';
+import type { AppTab } from '../lib/useSalatimusState';
 import {
   Clock,
   Compass,
@@ -12,10 +13,7 @@ import {
   Shield,
   TrendingDown,
   Sparkles,
-  Layers,
 } from 'lucide-react';
-
-export type AppTab = 'times' | 'calendar' | 'quran' | 'qibla' | 'adhkar' | 'kaza' | 'tasbih' | 'mosques';
 
 interface NavigationProps {
   activeTab: AppTab;
@@ -173,7 +171,7 @@ export function NavigationTabs({ activeTab, onTabChange, language }: NavigationP
             }`}
           >
             <BookOpen className="h-4 w-4" />
-            <span className="text-[10px] mt-0.5">Kur'an</span>
+            <span className="text-[10px] mt-0.5">Kur&apos;an</span>
           </button>
 
           <button

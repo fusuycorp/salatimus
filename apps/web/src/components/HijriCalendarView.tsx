@@ -4,7 +4,6 @@ import React from 'react';
 import {
   SupportedLanguage,
   getHijriDate,
-  ISLAMIC_EVENTS,
   getUpcomingEvents,
   getTranslation,
 } from '@salatimus/core';

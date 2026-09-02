@@ -15,7 +15,6 @@ interface SettingsModalProps {
   asrJuristic: AsrJuristic;
   setAsrJuristic: (jur: AsrJuristic) => void;
   language: SupportedLanguage;
-  setLanguage: (lang: SupportedLanguage) => void;
   onClose: () => void;
 }
 
@@ -25,7 +24,6 @@ export function SettingsModal({
   asrJuristic,
   setAsrJuristic,
   language,
-  setLanguage,
   onClose,
 }: SettingsModalProps) {
   const t = getTranslation(language);

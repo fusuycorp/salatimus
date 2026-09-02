@@ -8,7 +8,6 @@ import {
   SupportedLanguage,
   DEFAULT_LOCATION,
   getLocationById,
-  ALL_LOCATIONS,
   findNearestLocation,
 } from '@salatimus/core';
 
@@ -139,5 +138,6 @@ export function useSalatimusState() {
     locateUserGps,
     isLocating,
     gpsError,
+    clearGpsError: () => setGpsError(null),
   };
 }

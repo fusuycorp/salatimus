@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { LocationInfo, SupportedLanguage, getQiblaInfo, getTranslation } from '@salatimus/core';
 import { Compass, Navigation, CheckCircle2 } from 'lucide-react';
 
@@ -9,9 +9,21 @@ interface QiblaCompassProps {
   language: SupportedLanguage;
 }
 
+// iOS Safari requires an explicit user-gesture permission grant before firing orientation
+// events, via a non-standard static method not present in TypeScript's DOM lib types.
+type IosDeviceOrientationEventConstructor = typeof DeviceOrientationEvent & {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
+};
+
+// iOS Safari (pre-absolute-event support) exposes true compass heading via this
+// non-standard field instead of deriving it from `alpha`.
+interface WebkitOrientationEvent extends DeviceOrientationEvent {
+  webkitCompassHeading?: number;
+}
+
 export function QiblaCompass({ location, language }: QiblaCompassProps) {
   const t = getTranslation(language);
-  const qiblaInfo = getQiblaInfo(location.coordinates);
+  const qiblaInfo = useMemo(() => getQiblaInfo(location.coordinates), [location]);
 
   const [deviceHeading, setDeviceHeading] = useState<number>(0);
   const [hasOrientationSensor, setHasOrientationSensor] = useState<boolean>(false);
@@ -23,19 +35,30 @@ export function QiblaCompass({ location, language }: QiblaCompassProps) {
   useEffect(() => {
     if (
       typeof window !== 'undefined' &&
-      typeof (window as any).DeviceOrientationEvent !== 'undefined' &&
-      typeof (DeviceOrientationEvent as any).requestPermission === 'function'
+      typeof window.DeviceOrientationEvent !== 'undefined' &&
+      typeof (DeviceOrientationEvent as IosDeviceOrientationEventConstructor).requestPermission === 'function'
     ) {
       setNeedsIosPermission(true);
     }
 
     let rafId: number | null = null;
+    let receivedAbsoluteEvent = false;
 
-    const handleOrientation = (e: DeviceOrientationEvent) => {
+    // Some browsers fire both 'deviceorientationabsolute' and 'deviceorientation' for the
+    // same physical motion; once we've seen a real absolute reading, ignore the relative
+    // one so the EMA smoothing below doesn't run twice per motion (mild over-smoothing).
+    const handleOrientation = (e: DeviceOrientationEvent, isAbsolute: boolean) => {
+      if (isAbsolute) {
+        receivedAbsoluteEvent = true;
+      } else if (receivedAbsoluteEvent) {
+        return;
+      }
+
       let heading: number | null = null;
 
-      if ('webkitCompassHeading' in e && typeof (e as any).webkitCompassHeading === 'number') {
-        heading = (e as any).webkitCompassHeading;
+      const webkitHeading = (e as WebkitOrientationEvent).webkitCompassHeading;
+      if (typeof webkitHeading === 'number') {
+        heading = webkitHeading;
       } else if (e.alpha !== null) {
         heading = 360 - e.alpha;
       }
@@ -57,27 +80,31 @@ export function QiblaCompass({ location, language }: QiblaCompassProps) {
       }
     };
 
+    const handleAbsolute = (e: Event) => handleOrientation(e as DeviceOrientationEvent, true);
+    const handleRelative = (e: Event) => handleOrientation(e as DeviceOrientationEvent, false);
+
     if (typeof window !== 'undefined' && window.DeviceOrientationEvent) {
-      window.addEventListener('deviceorientationabsolute' as any, handleOrientation, true);
-      window.addEventListener('deviceorientation', handleOrientation, true);
+      window.addEventListener('deviceorientationabsolute', handleAbsolute, true);
+      window.addEventListener('deviceorientation', handleRelative, true);
     }
 
     return () => {
       if (typeof window !== 'undefined') {
         if (rafId !== null) cancelAnimationFrame(rafId);
-        window.removeEventListener('deviceorientationabsolute' as any, handleOrientation);
-        window.removeEventListener('deviceorientation', handleOrientation);
+        window.removeEventListener('deviceorientationabsolute', handleAbsolute);
+        window.removeEventListener('deviceorientation', handleRelative);
       }
     };
   }, []);
 
   const requestIosPermission = async () => {
+    const iosDeviceOrientationEvent = DeviceOrientationEvent as IosDeviceOrientationEventConstructor;
     if (
-      typeof (DeviceOrientationEvent as any) !== 'undefined' &&
-      typeof (DeviceOrientationEvent as any).requestPermission === 'function'
+      typeof iosDeviceOrientationEvent !== 'undefined' &&
+      typeof iosDeviceOrientationEvent.requestPermission === 'function'
     ) {
       try {
-        const res = await (DeviceOrientationEvent as any).requestPermission();
+        const res = await iosDeviceOrientationEvent.requestPermission();
         if (res === 'granted') {
           setNeedsIosPermission(false);
         }

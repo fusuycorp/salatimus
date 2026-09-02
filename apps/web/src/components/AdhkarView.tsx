@@ -5,7 +5,6 @@ import {
   SupportedLanguage,
   AUTHENTIC_ADHKAR,
   AdhkarItem,
-  getTranslation,
 } from '@salatimus/core';
 import {
   Shield,
@@ -14,7 +13,6 @@ import {
   Sparkles,
   CheckCircle2,
   RotateCcw,
-  BookOpen,
   Copy,
   Check,
 } from 'lucide-react';
@@ -24,7 +22,6 @@ interface AdhkarViewProps {
 }
 
 export function AdhkarView({ language }: AdhkarViewProps) {
-  const t = getTranslation(language);
   const currentHour = new Date().getHours();
   // Auto-select morning before 15:00 (Asr), evening after 15:00
   const [activeTab, setActiveTab] = useState<'morning' | 'evening'>(
@@ -47,8 +44,13 @@ export function AdhkarView({ language }: AdhkarViewProps) {
     });
   };
 
+  // AdhkarItem has no Arabic/Malay meaning fields yet — 'ar' and 'ms' intentionally fall
+  // back to English rather than Turkish/Indonesian, matching getAdhkarText below.
+  const getAdhkarText = (tr: string, id: string, en: string): string =>
+    language === 'tr' ? tr : language === 'id' ? id : en;
+
   const handleCopy = (item: AdhkarItem) => {
-    const meaning = language === 'tr' ? item.meaningTr : language === 'id' ? item.meaningId : item.meaningEn;
+    const meaning = getAdhkarText(item.meaningTr, item.meaningId, item.meaningEn);
     const textToCopy = `${item.arabic}\n\n"${meaning}"\n[Kaynak: ${item.source}]`;
     navigator.clipboard.writeText(textToCopy);
     setCopiedId(item.id);
@@ -75,7 +77,7 @@ export function AdhkarView({ language }: AdhkarViewProps) {
               <Shield className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">Hisnü\'l-Müslim • Sabah & Akşam Duaları</h2>
+              <h2 className="text-xl font-bold text-white">Hisnü&apos;l-Müslim • Sabah &amp; Akşam Duaları</h2>
               <p className="text-xs text-slate-400">
                 Sahih hadislerle sabit, müminin manevi kalkanı olan günlük vird ve zikirler.
               </p>
@@ -153,7 +155,7 @@ export function AdhkarView({ language }: AdhkarViewProps) {
               <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    {language === 'tr' ? item.titleTr : language === 'id' ? item.titleId : item.titleEn}
+                    {getAdhkarText(item.titleTr, item.titleId, item.titleEn)}
                     {isFinished && <CheckCircle2 className="h-4 w-4 text-emerald-400" />}
                   </h3>
                   <span className="text-[11px] font-mono text-gold-400/90">{item.source}</span>
@@ -197,7 +199,7 @@ export function AdhkarView({ language }: AdhkarViewProps) {
 
               {/* Translation */}
               <p className="text-sm text-slate-300 leading-relaxed border-t border-slate-800 pt-3">
-                {language === 'tr' ? item.meaningTr : language === 'id' ? item.meaningId : item.meaningEn}
+                {getAdhkarText(item.meaningTr, item.meaningId, item.meaningEn)}
               </p>
 
               {/* Virtue & Reward Note */}
